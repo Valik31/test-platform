@@ -50,7 +50,7 @@
   <!-- Старт -->
   <div class="card" id="screen-start">
     <h1>Тест з інформатики, 6 клас</h1>
-    <p class="sub">20 випадкових питань. Обери одну правильну відповідь у кожному.</p>
+    <p class="sub">Обери одну правильну відповідь у кожному питанні.</p>
     <label for="fio">Прізвище та ім'я</label>
     <input type="text" id="fio" placeholder="Наприклад: Шевченко Тарас" autocomplete="off">
     <label for="cls">Клас</label>
@@ -59,6 +59,11 @@
       <option>6-А</option>
       <option>6-Б</option>
       <option>6-В</option>
+    </select>
+    <label for="mode">Скільки питань</label>
+    <select id="mode">
+      <option value="random">20 випадкових питань</option>
+      <option value="all">Усі питання</option>
     </select>
     <div class="err" id="start-err"></div>
     <div class="row"><span></span><button id="btn-start">Почати тест</button></div>
@@ -101,7 +106,7 @@ const CONFIG = {
   QUESTIONS_PER_TEST: 20,
   // Вставте сюди адресу веб-застосунку Google Apps Script (див. README.md).
   // Якщо залишити порожнім, результат тільки показується на екрані.
-  RESULTS_URL: "https://script.google.com/macros/s/AKfycbzgsA23PahynVKIh56S-Gs0i5apnHpXJ7jRwFLE0APZG7qzS-Fidkd9CgzQtZv_zQcpBQ/exec",
+  RESULTS_URL: "",
   // Показувати дитині після тесту розбір помилок з правильними відповідями
   SHOW_REVIEW: true,
   // Повноекранний режим і контроль виходу зі сторінки
@@ -247,8 +252,8 @@ $("btn-start").onclick = () => {
   if (name.split(" ").length < 2) { $("start-err").textContent = "Впиши і прізвище, і ім'я."; return; }
   if (!cls) { $("start-err").textContent = "Обери свій клас."; return; }
   $("start-err").textContent = "";
-  student = {name, cls};
-  const picked = shuffle(BANK.map((q,i)=>({q,i}))).slice(0, CONFIG.QUESTIONS_PER_TEST);
+  student = {name, cls, mode: $("mode").value};
+  const picked = shuffle(BANK.map((q,i)=>({q,i}))).slice(0, $("mode").value === "all" ? BANK.length : CONFIG.QUESTIONS_PER_TEST);
   test = picked.map(({q,i}) => ({
     n: i+1, text: q[0], correct: q[1],
     options: shuffle([q[1], ...q[2]]), chosen: null
@@ -331,7 +336,7 @@ async function finish(){
     const payload = {
       name: student.name, cls: student.cls, score, total,
       grade12: twelve(score,total), seconds: secs,
-      wrong: wrong.join(","), violations, awaySecs, finishedAt: when.toISOString()
+      mode: student.mode, wrong: wrong.join(","), violations, awaySecs, finishedAt: when.toISOString()
     };
     try {
       await fetch(CONFIG.RESULTS_URL, { method:"POST", mode:"no-cors",
