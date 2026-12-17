@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тест з інформатики, 6 клас</title>
+<style>
+  :root { --bg:#f4f5fb; --card:#fff; --ink:#1f2340; --muted:#6b7090; --acc:#4a3fe0; --acc2:#e8e6ff; --ok:#1e9e5a; --bad:#d6384b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; display:flex; justify-content:center; padding:24px 14px; }
+  .wrap { width:100%; max-width:720px; }
+  .card { background:var(--card); border-radius:16px; padding:28px; box-shadow:0 4px 24px rgba(40,40,90,.08); }
+  h1 { font-size:1.5rem; margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0 0 22px; }
+  label { display:block; font-weight:600; margin:16px 0 6px; }
+  input[type=text], select { width:100%; padding:12px 14px; font-size:1rem; border:2px solid #d9dbee; border-radius:10px; background:#fff; color:var(--ink); }
+  input:focus, select:focus { outline:none; border-color:var(--acc); }
+  button { font:inherit; cursor:pointer; border:0; border-radius:10px; padding:13px 22px; font-weight:600; font-size:1rem; background:var(--acc); color:#fff; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.ghost { background:var(--acc2); color:var(--acc); }
+  .row { display:flex; gap:12px; justify-content:space-between; margin-top:22px; flex-wrap:wrap; }
+  .progress { height:8px; background:#e6e8f5; border-radius:99px; overflow:hidden; margin:0 0 6px; }
+  .progress > div { height:100%; background:var(--acc); width:0; transition:width .25s; }
+  .meta { display:flex; justify-content:space-between; color:var(--muted); font-size:.9rem; margin-bottom:18px; }
+  .q { font-size:1.2rem; font-weight:600; line-height:1.45; margin:0 0 18px; }
+  .opt { display:block; width:100%; text-align:left; background:#fff; color:var(--ink); border:2px solid #d9dbee; margin:0 0 10px; padding:14px 16px; font-weight:500; }
+  .opt:hover { border-color:var(--acc); }
+  .opt.sel { border-color:var(--acc); background:var(--acc2); }
+  .score { font-size:3rem; font-weight:800; color:var(--acc); margin:6px 0; }
+  .grade { font-size:1.15rem; margin-bottom:4px; }
+  .err { color:var(--bad); font-weight:600; margin-top:10px; min-height:1.2em; }
+  .note { font-size:.9rem; color:var(--muted); margin-top:14px; }
+  .rev { border-top:1px solid #e6e8f5; padding:14px 0; }
+  .rev .bad { color:var(--bad); } .rev .good { color:var(--ok); }
+  .hidden { display:none; }
+  table.res { width:100%; border-collapse:collapse; margin:14px 0; }
+  table.res td { padding:7px 0; border-bottom:1px solid #eceef8; } table.res td:first-child { color:var(--muted); width:42%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Старт -->
+  <div class="card" id="screen-start">
+    <h1>Тест з інформатики, 6 клас</h1>
+    <p class="sub">20 випадкових питань. Обери одну правильну відповідь у кожному.</p>
+    <label for="fio">Прізвище та ім'я</label>
+    <input type="text" id="fio" placeholder="Наприклад: Шевченко Тарас" autocomplete="off">
+    <label for="cls">Клас</label>
+    <select id="cls">
+      <option value="">— обери клас —</option>
+      <option>6-А</option>
+      <option>6-Б</option>
+      <option>6-В</option>
+    </select>
+    <div class="err" id="start-err"></div>
+    <div class="row"><span></span><button id="btn-start">Почати тест</button></div>
+  </div>
+
+  <!-- Питання -->
+  <div class="card hidden" id="screen-quiz">
+    <div class="progress"><div id="bar"></div></div>
+    <div class="meta"><span id="counter"></span><span id="who"></span></div>
+    <p class="q" id="qtext"></p>
+    <div id="opts"></div>
+    <div class="row">
+      <button class="ghost" id="btn-prev">← Назад</button>
+      <button id="btn-next">Далі →</button>
+    </div>
+  </div>
+
+  <!-- Результат -->
+  <div class="card hidden" id="screen-result">
+    <h1>Тест завершено</h1>
+    <div class="score" id="r-score"></div>
+    <div class="grade" id="r-grade"></div>
+    <table class="res">
+      <tr><td>Учень</td><td id="r-name"></td></tr>
+      <tr><td>Клас</td><td id="r-class"></td></tr>
+      <tr><td>Дата й час</td><td id="r-date"></td></tr>
+      <tr><td>Тривалість</td><td id="r-time"></td></tr>
+      <tr><td>Збереження результату</td><td id="r-sent"></td></tr>
+    </table>
+    <div id="review"></div>
+    <div class="note">Не закривай цю сторінку, доки вчитель не побачить результат.</div>
+  </div>
+
+</div>
+
+<script>
+/* ============ НАЛАШТУВАННЯ ============ */
+const CONFIG = {
+  QUESTIONS_PER_TEST: 20,
+  // Вставте сюди адресу веб-застосунку Google Apps Script (див. README.md).
+  // Якщо залишити порожнім, результат тільки показується на екрані.
+  RESULTS_URL: "",
+  // Показувати дитині після тесту розбір помилок з правильними відповідями
+  SHOW_REVIEW: true
+};
+
+/* ============ ПИТАННЯ ============
+   Формат: [текст, правильна відповідь, [хибна, хибна, ...]]
+   Порядок варіантів під час тесту перемішується. */
+const BANK = [
+ // Урок 1
+ ["Демонстрація нового матеріалу з комплексним мультимедійним вмістом і особливими можливостями керування відтворенням — це…","комп'ютерна презентація",["мультимедіа","текстовий документ"]],
+ ["Спеціальні програми для створення, редагування та демонстрації комп'ютерних презентацій — це…","редактор презентацій",["текстовий редактор","браузер"]],
+ ["Одна сторінка презентації, наповнена комплексним мультимедійним вмістом, — це…","слайд",["макет слайда","діаграма"]],
+ ["Кольоровий підкреслений текстовий фрагмент, при наведенні на який курсор набуває вигляду руки з піднятим пальцем, — це…","гіперпосилання",["таблиця","діаграма"]],
+ ["Схема розміщення текстових, графічних та інших об'єктів на слайді — це…","макет слайда",["діаграма","таблиця"]],
+ // Урок 2
+ ["Динамічний візуальний ефект, доданий до текстового або графічного об'єкта слайда, — це…","анімація",["показ слайдів","демонстрація"]],
+ ["Натисніть клавішу F5, щоб почати…","показ презентації",["режим доповідача","вставлення зображення"]],
+ ["Поле, яке відображається під кожним слайдом і містить додаткову інформацію, — це…","нотатки",["макет слайда","діаграма"]],
+ ["Спосіб переглядати презентацію з нотатками доповідача на одному комп'ютері, а на екрані для аудиторії відображаються лише слайди, — це…","режим доповідача",["анімація","репетиція часу"]],
+ ["Об'єднання об'єктів в одну групу, що дає змогу діяти з усією групою як з одним цілим, — це…","групування",["анімація","таблиця"]],
+ // Уроки 3–4
+ ["Візуальний ефект, який відбувається під час переходу від одного слайда до наступного, — це…","ефект зміни слайдів",["анімація","демонстрація"]],
+ ["Одночасно до слайда можна застосувати…","один ефект переходу слайдів",["безліч ефектів переходу слайдів","три ефекти переходу слайдів"]],
+ ["Щоб установити швидкість переходу, використовують параметр…","тривалість",["параметри ефекту","після"]],
+ ["У групі «Хронометраж» використовують поле «Звук». Що воно означає?","установлення звуку",["перехід кнопкою мишки","тривалість слайда"]],
+ ["У групі «Хронометраж» використовують прапорець «Після». Що він означає?","зробити перехід автоматично заздалегідь",["тривалість переходу","перехід клацанням миші"]],
+ // Урок 5
+ ["Набір програм, призначений для забезпечення взаємодії всіх пристроїв комп'ютера й виконання користувачем різних дій, — це…","операційна система",["ліцензія","сервісні програми"]],
+ ["Електронна обчислювальна машина (ЕОМ), головним призначенням якої є передача, обробка та зберігання інформації, — це…","комп'ютер",["операційна система","ліцензія"]],
+ ["Програми, які керують пристроями на ПК, — це…","драйвер",["ядро ОС","утиліти"]],
+ ["Взаємозв'язок між комп'ютером і користувачем за допомогою вікон, значків, ярликів, меню, кнопок, списків здійснює…","графічний інтерфейс",["операційна система","системні програми"]],
+ ["Безкоштовне програмне забезпечення, яке можна використовувати без оплати й яке не вимагає активації, — це…","Freeware",["Demoware","Trialware"]],
+ // Урок 6
+ ["Система зв'язку між двома чи більше комп'ютерами з метою обміну даними — це…","комп'ютерна мережа",["хмарні технології","браузер"]],
+ ["Сервіси, пов'язані з наданням користувачам постійного доступу до віддалених інтернет-ресурсів, — це…","хмарні сервіси",["Інтернет речей","штучний інтелект"]],
+ ["Сховище даних, яке належить компанії Google і дає змогу зберігати дані на серверах у хмарі, — це…","Google Диск",["Dropbox","Microsoft OneDrive"]],
+ ["Безкоштовний картографічний сервіс, який допомагає визначити місцезнаходження й дороги, — це…","Карти Google (Google Maps)",["Контакти Google (Google Contacts)","Диск Google (Google Drive)"]],
+ ["Популярний відеохостинг, що надає послуги з розміщення відеоматеріалів, — це…","Ютуб (YouTube)",["Карти Google (Google Maps)","Google Фото (Google Photos)"]],
+ // Урок 8
+ ["Програма, що дає змогу перекладати тексти, слова, документи й веб-сайти, не завантажуючи її на свій комп'ютер, — це…","онлайн перекладач",["хмарні технології","текстовий редактор"]],
+ ["Що означає значок мікрофона в Google Перекладачі?","перекласти голосове введення",["увімкнути екранну клавіатуру","обрати мову"]],
+ ["Що означає значок динаміка в Google Перекладачі?","прослухати переклад",["перекласти голосове введення","увімкнути екранну клавіатуру"]],
+ ["Що показує блок зі словами «book» і «volume» під перекладом слова в Google Перекладачі?","синоніми перекладу",["перекласти голосове введення","прослухати переклад"]],
+ ["Глобальна мережа підключених до Інтернету фізичних пристроїв — «речей», оснащених сенсорами й датчиками, — це…","Інтернет речей",["штучний інтелект","адаптивна технологія"]],
+ // Урок 9
+ ["Особлива форма комунікації, коли люди спілкуються в мережі Інтернет знаковими та/або мультимедійними повідомленнями, — це…","електронне спілкування",["хмарні технології","форуми та чати"]],
+ ["Вигадане ім'я, кличка, псевдонім, що використовується в Інтернеті, — це…","нікнейм",["пароль","логін"]],
+ ["Сервіси постійного доступу до віддалених інтернет-ресурсів називають…","хмарними сервісами",["штучним інтелектом","Інтернетом речей"]],
+ ["Обліковий запис, у якому зберігається персональна інформація користувача для входу на сайт, — це…","акаунт",["логін","пароль"]],
+ ["Спосіб обміну цифровими повідомленнями між людьми за допомогою комп'ютерів та мобільних телефонів — це…","електронна пошта",["штучний інтелект","Інтернет речей"]],
+ // Урок 11
+ ["Список адрес електронної пошти та імен користувачів, з якого вибирають одержувачів повідомлення, — це…","адресна книга",["мітки Gmail","папки Gmail"]],
+ ["Інструмент керування контактами від Google, доступний у Gmail як окремий сервіс, — це…","Контакти Google",["адресна книга","мітки Google"]],
+ ["Що означає значок Google Диска (трикутник) на панелі створення листа?","додати файли з Google диска",["додати зображення","додати покликання"]],
+ ["Що означає значок із зображенням (гори та сонце) на панелі створення листа?","додати зображення",["додати покликання","додати файли з ПК"]],
+ ["У якій папці електронної скриньки непрочитані листи подаються жирним шрифтом, а прочитані — звичайним?","Вхідні",["Надіслані","Чернетки"]],
+ // Урок 12
+ ["Правила спілкування людей засобами інтернету називають…","нетикетом",["месенджерами","електронним листуванням"]],
+ ["Масове розсилання кореспонденції рекламного чи іншого характеру людям, які не висловили бажання її одержувати, — це…","спам",["фішинг","кібербулінг"]],
+ ["Форма атаки з використанням соціальної інженерії, коли зловмисник, маскуючись під надійного відправника, виманює конфіденційні дані жертви, — це…","фішинг",["флеймінг","нетикет"]],
+ ["Таємне слово або певна послідовність символів, призначена для підтвердження особи, — це…","пароль",["фішинг","спам"]],
+ ["Якщо в листі пропонують переглянути незнайому веб-сторінку або відправити SMS, твої дії?","не погоджуся",["погоджуся"]],
+ // Урок 14
+ ["Стан захищеності інформаційного середовища суспільства, який забезпечує конфіденційність, доступність і цілісність даних, — це…","інформаційна безпека",["доступ до небажаного контенту","кібербулінг"]],
+ ["Одна з форм переслідування дітей і підлітків з використанням цифрових технологій — це…","кібербулінг",["хробаки (Worm)","рекламні віруси (Adware)"]],
+ ["Програма, яка робить копії самої себе; її шкода полягає в засмічуванні комп'ютера, через що він починає працювати повільніше, — це…","хробаки (Worm)",["віруси-шпигуни (Spyware)","рекламні віруси (Adware)"]],
+ ["Віруси, які без відома користувачів вбудовуються в різне програмне забезпечення з метою демонстрації рекламних оголошень, — це…","рекламні віруси (Adware)",["хробаки (Worm)","віруси-блокувальники (Winlock)"]],
+ ["Обмін короткими гнівними й запальними репліками між двома чи більше учасниками з використанням комунікаційних технологій — це…","суперечки, або флеймінг",["діссінг (Dissing)","напади, постійні виснажливі атаки"]],
+ // Урок 15
+ ["Відомості чи сукупність відомостей про фізичну особу, яка ідентифікована або може бути конкретно ідентифікована, — це…","персональні дані",["цифрове середовище","кібербулінг"]],
+ ["Властивість, яка не підлягає розголосові, — це…","конфіденційність",["кібербулінг","цифрове середовище"]],
+ ["Один із видів конфіденційності, що допомагає встановити межі доступу до вашої інформації, — це…","приватність",["актуальність","персональність"]],
+ ["Усі способи, у які діти використовують комп'ютери й Інтернет (смартфони, планшети, ігри, соціальні мережі) для зберігання, обробки й передачі інформації, — це…","цифрове середовище",["персональне середовище","навчальне середовище"]],
+ ["Процес підтвердження особи для доступу до облікового запису — це…","автентифікація",["інсталяція","деінсталяція"]]
+];
+
+/* ============ ЛОГІКА ============ */
+const $ = id => document.getElementById(id);
+const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+
+let test = [];       // [{n, text, options[], correct, chosen}]
+let idx = 0, student = {name:"", cls:""}, startedAt = 0;
+
+function show(id){ ["screen-start","screen-quiz","screen-result"].forEach(s => $(s).classList.toggle("hidden", s!==id)); window.scrollTo(0,0); }
+
+$("btn-start").onclick = () => {
+  const name = $("fio").value.trim().replace(/\s+/g," ");
+  const cls = $("cls").value;
+  if (name.split(" ").length < 2) { $("start-err").textContent = "Впиши і прізвище, і ім'я."; return; }
+  if (!cls) { $("start-err").textContent = "Обери свій клас."; return; }
+  $("start-err").textContent = "";
+  student = {name, cls};
+  const picked = shuffle(BANK.map((q,i)=>({q,i}))).slice(0, CONFIG.QUESTIONS_PER_TEST);
+  test = picked.map(({q,i}) => ({
+    n: i+1, text: q[0], correct: q[1],
+    options: shuffle([q[1], ...q[2]]), chosen: null
+  }));
+  idx = 0; startedAt = Date.now();
+  $("who").textContent = name + " · " + cls;
+  show("screen-quiz"); render();
+};
+
+function render(){
+  const t = test[idx];
+  $("counter").textContent = "Питання " + (idx+1) + " з " + test.length;
+  $("bar").style.width = (idx/test.length*100) + "%";
+  $("qtext").textContent = t.text;
+  const box = $("opts"); box.innerHTML = "";
+  t.options.forEach(o => {
+    const b = document.createElement("button");
+    b.className = "opt" + (t.chosen===o ? " sel" : "");
+    b.textContent = o;
+    b.onclick = () => { t.chosen = o; render(); };
+    box.appendChild(b);
+  });
+  $("btn-prev").style.visibility = idx===0 ? "hidden" : "visible";
+  $("btn-next").textContent = idx===test.length-1 ? "Завершити" : "Далі →";
+  $("btn-next").disabled = t.chosen===null;
+}
+$("btn-prev").onclick = () => { if (idx>0){ idx--; render(); } };
+$("btn-next").onclick = () => {
+  if (idx < test.length-1) { idx++; render(); }
+  else if (confirm("Завершити тест? Змінити відповіді буде неможливо.")) finish();
+};
+
+function twelve(score, total){ // 12-бальна шкала за відсотком правильних
+  const g = Math.round(score/total*12);
+  return Math.max(1, g);
+}
+
+async function finish(){
+  const total = test.length;
+  const score = test.filter(t => t.chosen===t.correct).length;
+  const secs = Math.round((Date.now()-startedAt)/1000);
+  const when = new Date();
+  const mm = String(Math.floor(secs/60)), ss = String(secs%60).padStart(2,"0");
+  const wrong = test.filter(t => t.chosen!==t.correct).map(t => t.n);
+
+  $("r-score").textContent = score + " / " + total;
+  $("r-grade").textContent = "Оцінка за 12-бальною шкалою: " + twelve(score,total);
+  $("r-name").textContent = student.name;
+  $("r-class").textContent = student.cls;
+  $("r-date").textContent = when.toLocaleString("uk-UA");
+  $("r-time").textContent = mm + " хв " + ss + " с";
+  $("r-sent").textContent = CONFIG.RESULTS_URL ? "надсилаю…" : "не налаштовано (покажи екран учителю)";
+
+  const rev = $("review"); rev.innerHTML = "";
+  if (CONFIG.SHOW_REVIEW) {
+    const bad = test.filter(t => t.chosen!==t.correct);
+    const h = document.createElement("h2");
+    h.textContent = bad.length ? "Розбір помилок" : "Усі відповіді правильні!";
+    h.style.fontSize = "1.1rem"; rev.appendChild(h);
+    bad.forEach(t => {
+      const d = document.createElement("div"); d.className = "rev";
+      d.innerHTML = '<div></div><div class="bad"></div><div class="good"></div>';
+      d.children[0].textContent = t.text;
+      d.children[1].textContent = "Твоя відповідь: " + t.chosen;
+      d.children[2].textContent = "Правильно: " + t.correct;
+      rev.appendChild(d);
+    });
+  }
+  show("screen-result");
+
+  if (CONFIG.RESULTS_URL) {
+    const payload = {
+      name: student.name, cls: student.cls, score, total,
+      grade12: twelve(score,total), seconds: secs,
+      wrong: wrong.join(","), finishedAt: when.toISOString()
+    };
+    try {
+      await fetch(CONFIG.RESULTS_URL, { method:"POST", mode:"no-cors",
+        headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
+      $("r-sent").textContent = "надіслано вчителю ✓";
+    } catch (e) {
+      $("r-sent").textContent = "не вдалося надіслати — покажи екран учителю";
+    }
+  }
+}
+
+// захист від випадкового закриття вкладки під час тесту
+window.addEventListener("beforeunload", e => {
+  if (!$("screen-quiz").classList.contains("hidden")) { e.preventDefault(); e.returnValue = ""; }
+});
+</script>
+</body>
+</html>
