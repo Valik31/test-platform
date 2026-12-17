@@ -33,11 +33,18 @@
   .rev { border-top:1px solid #e6e8f5; padding:14px 0; }
   .rev .bad { color:var(--bad); } .rev .good { color:var(--ok); }
   .hidden { display:none; }
+  .quiz-lock, .quiz-lock * { user-select:none; -webkit-user-select:none; }
+  #overlay { position:fixed; inset:0; background:rgba(20,22,50,.96); z-index:99; display:flex; align-items:center; justify-content:center; padding:20px; }
+  #overlay .box { background:#fff; border-radius:16px; padding:28px; max-width:460px; width:100%; text-align:center; }
+  #overlay.hidden { display:none; }
+  #overlay h2 { margin:0 0 10px; } #overlay p { color:var(--muted); margin:0 0 18px; }
+  #overlay .row { justify-content:center; }
   table.res { width:100%; border-collapse:collapse; margin:14px 0; }
   table.res td { padding:7px 0; border-bottom:1px solid #eceef8; } table.res td:first-child { color:var(--muted); width:42%; }
 </style>
 </head>
 <body>
+<div id="overlay" class="hidden"><div class="box"><h2 id="ov-title"></h2><p id="ov-text"></p><div class="row" id="ov-btns"></div></div></div>
 <div class="wrap">
 
   <!-- Старт -->
@@ -79,6 +86,7 @@
       <tr><td>Клас</td><td id="r-class"></td></tr>
       <tr><td>Дата й час</td><td id="r-date"></td></tr>
       <tr><td>Тривалість</td><td id="r-time"></td></tr>
+      <tr id="r-viol-row"><td>Виходів із тесту</td><td id="r-viol"></td></tr>
       <tr><td>Збереження результату</td><td id="r-sent"></td></tr>
     </table>
     <div id="review"></div>
@@ -95,7 +103,11 @@ const CONFIG = {
   // Якщо залишити порожнім, результат тільки показується на екрані.
   RESULTS_URL: "",
   // Показувати дитині після тесту розбір помилок з правильними відповідями
-  SHOW_REVIEW: true
+  SHOW_REVIEW: true,
+  // Повноекранний режим і контроль виходу зі сторінки
+  FULLSCREEN: true,
+  // Після скількох виходів із тесту (вкладка, вікно, Esc) тест завершується автоматично. 0 = не завершувати.
+  MAX_VIOLATIONS: 3
 };
 
 /* ============ ПИТАННЯ ============
@@ -174,6 +186,56 @@ const BANK = [
 const $ = id => document.getElementById(id);
 const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 
+let violations = 0, awaySecs = 0, awaySince = 0, locked = false, finished = false;
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const fsSupported = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+function enterFs(){
+  const el = document.documentElement;
+  try {
+    const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+    if (p && p.then) p.then(() => { try { navigator.keyboard && navigator.keyboard.lock(["Escape"]); } catch(e){} }).catch(()=>{});
+  } catch(e){}
+}
+function exitFs(){
+  try { navigator.keyboard && navigator.keyboard.unlock(); } catch(e){}
+  try { if (fsOn()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch(e){}
+}
+function overlay(title, text, buttons){
+  $("ov-title").textContent = title; $("ov-text").textContent = text;
+  const b = $("ov-btns"); b.innerHTML = "";
+  buttons.forEach(([label, fn, ghost]) => { const x = document.createElement("button"); x.textContent = label; if (ghost) x.className = "ghost"; x.onclick = fn; b.appendChild(x); });
+  $("overlay").classList.remove("hidden");
+}
+const closeOverlay = () => $("overlay").classList.add("hidden");
+
+function away(){ // учень покинув тест
+  if (!locked || finished || awaySince) return;
+  awaySince = Date.now(); violations++;
+  if (CONFIG.MAX_VIOLATIONS && violations >= CONFIG.MAX_VIOLATIONS) {
+    overlay("Тест завершено", "Ти покинув тест " + violations + " разів. Відповіді, які встиг дати, буде зараховано.", [["Показати результат", () => { closeOverlay(); finish(); }]]);
+    return;
+  }
+  const left = CONFIG.MAX_VIOLATIONS ? " Залишилось попереджень: " + (CONFIG.MAX_VIOLATIONS - violations) + "." : "";
+  overlay("Повернись до тесту", "Виходити з повноекранного режиму чи перемикати вкладки не можна. Це зафіксовано й побачить вчитель." + left,
+    [["Продовжити тест", back]]);
+}
+function back(){
+  if (CONFIG.FULLSCREEN && fsSupported() && !fsOn()) enterFs();
+  if (awaySince) { awaySecs += Math.round((Date.now()-awaySince)/1000); awaySince = 0; }
+  if (!finished && !(CONFIG.MAX_VIOLATIONS && violations >= CONFIG.MAX_VIOLATIONS)) closeOverlay();
+}
+document.addEventListener("fullscreenchange", () => { if (locked && CONFIG.FULLSCREEN && fsSupported() && !fsOn()) away(); });
+document.addEventListener("webkitfullscreenchange", () => { if (locked && CONFIG.FULLSCREEN && fsSupported() && !fsOn()) away(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) away(); });
+window.addEventListener("blur", () => { setTimeout(() => { if (locked && !document.hasFocus()) away(); }, 150); });
+["copy","cut","paste","contextmenu","dragstart","selectstart"].forEach(ev => document.addEventListener(ev, e => { if (locked) e.preventDefault(); }));
+document.addEventListener("keydown", e => {
+  if (!locked) return;
+  const k = e.key.toLowerCase();
+  if (e.key === "F12" || e.key === "PrintScreen" || ((e.ctrlKey||e.metaKey) && ["c","v","x","a","p","s","u","f"].includes(k)) || ((e.ctrlKey||e.metaKey) && e.shiftKey && ["i","j","c"].includes(k))) e.preventDefault();
+});
+document.addEventListener("keyup", e => { if (locked && e.key === "PrintScreen") { try { navigator.clipboard.writeText(""); } catch(_){} } });
+
 let test = [];       // [{n, text, options[], correct, chosen}]
 let idx = 0, student = {name:"", cls:""}, startedAt = 0;
 
@@ -192,6 +254,9 @@ $("btn-start").onclick = () => {
     options: shuffle([q[1], ...q[2]]), chosen: null
   }));
   idx = 0; startedAt = Date.now();
+  violations = 0; awaySecs = 0; awaySince = 0; finished = false; locked = true;
+  document.body.classList.add("quiz-lock");
+  if (CONFIG.FULLSCREEN && fsSupported()) enterFs();
   $("who").textContent = name + " · " + cls;
   show("screen-quiz"); render();
 };
@@ -216,7 +281,7 @@ function render(){
 $("btn-prev").onclick = () => { if (idx>0){ idx--; render(); } };
 $("btn-next").onclick = () => {
   if (idx < test.length-1) { idx++; render(); }
-  else if (confirm("Завершити тест? Змінити відповіді буде неможливо.")) finish();
+  else overlay("Завершити тест?", "Змінити відповіді буде неможливо.", [["Так, завершити", () => { closeOverlay(); finish(); }], ["Повернутись", closeOverlay, true]]);
 };
 
 function twelve(score, total){ // 12-бальна шкала за відсотком правильних
@@ -225,6 +290,10 @@ function twelve(score, total){ // 12-бальна шкала за відсотк
 }
 
 async function finish(){
+  if (finished) return;
+  finished = true; locked = false;
+  if (awaySince) { awaySecs += Math.round((Date.now()-awaySince)/1000); awaySince = 0; }
+  document.body.classList.remove("quiz-lock"); closeOverlay(); exitFs();
   const total = test.length;
   const score = test.filter(t => t.chosen===t.correct).length;
   const secs = Math.round((Date.now()-startedAt)/1000);
@@ -238,6 +307,7 @@ async function finish(){
   $("r-class").textContent = student.cls;
   $("r-date").textContent = when.toLocaleString("uk-UA");
   $("r-time").textContent = mm + " хв " + ss + " с";
+  $("r-viol").textContent = violations + (awaySecs ? " (поза тестом " + awaySecs + " с)" : "");
   $("r-sent").textContent = CONFIG.RESULTS_URL ? "надсилаю…" : "не налаштовано (покажи екран учителю)";
 
   const rev = $("review"); rev.innerHTML = "";
@@ -261,7 +331,7 @@ async function finish(){
     const payload = {
       name: student.name, cls: student.cls, score, total,
       grade12: twelve(score,total), seconds: secs,
-      wrong: wrong.join(","), finishedAt: when.toISOString()
+      wrong: wrong.join(","), violations, awaySecs, finishedAt: when.toISOString()
     };
     try {
       await fetch(CONFIG.RESULTS_URL, { method:"POST", mode:"no-cors",
@@ -275,7 +345,7 @@ async function finish(){
 
 // захист від випадкового закриття вкладки під час тесту
 window.addEventListener("beforeunload", e => {
-  if (!$("screen-quiz").classList.contains("hidden")) { e.preventDefault(); e.returnValue = ""; }
+  if (locked) { e.preventDefault(); e.returnValue = ""; }
 });
 </script>
 </body>
